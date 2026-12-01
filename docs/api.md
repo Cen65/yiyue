@@ -30,3 +30,21 @@
 ## v0.2.0接口
 
 新增运营、平台、医护、档案和分页接口，详见v0.2.0.md；原有URL仍兼容。
+
+## v0.9至v0.11管理员运维接口
+
+以下均要求ADMIN，会话确定机构，所有POST必须携带CSRF。任务与审计每页20条，page从1开始；kind仅NOTIFICATION或REFUND。
+
+| 方法 | 路径 | 参数及语义 |
+|---|---|---|
+| GET | /admin/tasks | kind、page、可选taskId精确定位；DONE/PENDING/PAUSED、attempts与安全错误摘要 |
+| GET | /admin/tasks/{kind}/{id}/history | page；失败、重试与成功的审计记录 |
+| POST | /admin/tasks/{kind}/{id}/retry | 仅重置失败周期并安排后台重试，不直接执行退款 |
+| GET | /admin/audit-events | action、targetId、actorId可选精确匹配，page分页 |
+| GET | /admin/schedule-calendar | from、to为1～7天半开日期区间；campusId可选、page分页 |
+| GET | /admin/resource-calendar | 同上；包含ACTIVE与RELEASED的整场资源占用 |
+| GET | /admin/diagnostics | 连接池、系统统计及最多50个Mapper调用摘要；无SQL参数与业务载荷 |
+
+任务连续失败3次暂停自动执行，管理员可重试，成功/重试开始新计数周期。后台执行器必须开启；retry成功不代表任务已经执行成功。审计自动任务的actorId为任务所属账号，不表示该账号主动点击操作。
+
+诊断统计为数据库/进程聚合值，不按机构拆分，只开放管理员。采样不能证明整个时间段没有锁等待，进程重启清零，Mapper耗时并非纯SQL执行时间。资源不可用接口：GET/POST /admin/resources/{resourceId}/downtime，分页参数page；POST接收startAt/endAt/reason。POST /admin/resources/{resourceId}/downtime/{id}/cancel幂等取消。均为ADMIN与CSRF保护，按机构隔离。登记与排班发布互斥校验重叠区间，取消不自动恢复排班。

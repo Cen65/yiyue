@@ -221,7 +221,8 @@ public class ScheduleChangeServiceImpl implements ScheduleChangeService {
         i.getDecision(),
         i.getAttempts(),
         i.getLastError(),
-        reason);
+        reason,
+        i.getPaymentOrderId());
   }
 
   public void process(SessionUser u, long id) {

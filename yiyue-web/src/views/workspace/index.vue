@@ -15,6 +15,9 @@ import {
 } from 'lucide-vue-next'
 import { ref } from 'vue'
 import type { Schedule } from '../../types'
+import DiagnosticsPanel from '../diagnostics/DiagnosticsPanel.vue'
+import CalendarPanel from '../calendar/CalendarPanel.vue'
+import TasksPanel from '../tasks/TasksPanel.vue'
 import ResourcesPanel from '../resources/ResourcesPanel.vue'
 import PaymentsPanel from '../payments/PaymentsPanel.vue'
 import WaitlistPanel from '../waitlist/WaitlistPanel.vue'
@@ -191,6 +194,22 @@ function onScheduleChanged() {
       <nav>
         <button
           v-if="admin"
+          :class="{ active: tab === 'diagnostics' }"
+          @click="switchTab('diagnostics')"
+        >
+          <HeartPulse :size="19" />运行诊断</button
+        ><button
+          v-if="admin"
+          :class="{ active: tab === 'calendar' }"
+          @click="switchTab('calendar')"
+        >
+          <CalendarDays :size="19" />调度日历
+        </button>
+        <button v-if="admin" :class="{ active: tab === 'tasks' }" @click="switchTab('tasks')">
+          <ClipboardList :size="19" />任务与审计
+        </button>
+        <button
+          v-if="admin"
           :class="{ active: tab === 'resources' }"
           @click="switchTab('resources')"
         >
@@ -281,11 +300,17 @@ function onScheduleChanged() {
               {{
                 tab === 'triage'
                   ? '描述不适，获取科室匹配参考。'
-                  : tab === 'booking'
-                    ? admin
-                      ? '发布门诊排班，查看各时段号源。'
-                      : '选择院区、科室和日期，查询出诊安排。'
-                    : '查看预约状态与就诊安排。'
+                  : tab === 'calendar'
+                    ? '按院区查看医生出诊与诊室设备占用。'
+                    : tab === 'diagnostics'
+                      ? '查看数据库锁等待、连接池与调用耗时。'
+                      : tab === 'tasks'
+                        ? '跟进失败任务，检索操作记录。'
+                        : tab === 'booking'
+                          ? admin
+                            ? '发布门诊排班，查看各时段号源。'
+                            : '选择院区、科室和日期，查询出诊安排。'
+                          : '查看预约状态与就诊安排。'
               }}
             </p>
           </div>
@@ -304,13 +329,17 @@ function onScheduleChanged() {
         />
         <ChangesPanel
           v-else-if="tab === 'changes'"
+          @payment="switchTab('payments')"
           :admin="admin"
           :catalog="catalog"
           @changed="run(load)"
         />
-        <WaitlistPanel v-else-if="tab === 'waitlist'" />
+        <WaitlistPanel v-else-if="tab === 'waitlist'" @payment="switchTab('payments')" />
         <PaymentsPanel v-else-if="tab === 'payments'" :admin="admin" />
         <ResourcesPanel v-else-if="tab === 'resources'" :catalog="catalog" @changed="run(load)" />
+        <TasksPanel v-else-if="tab === 'tasks'" />
+        <CalendarPanel v-else-if="tab === 'calendar'" :catalog="catalog" />
+        <DiagnosticsPanel v-else-if="tab === 'diagnostics'" />
         <PatientProfiles v-else-if="tab === 'profiles'" />
         <TriagePanel v-else-if="tab === 'triage'" @choose-department="chooseDepartment" />
         <template v-else-if="tab === 'booking'">
@@ -510,7 +539,7 @@ function onScheduleChanged() {
           ><span>剩余 {{ remaining(slot.capacity, slot.reserved) }} / {{ slot.capacity }}</span>
         </button>
       </div>
-      <template v-if="!admin && !staff && !(selected.feeCents || 0)"
+      <template v-if="!admin && !staff && (!(selected.feeCents || 0) || mockPayments)"
         ><label
           >候补就诊人<select v-model="patientId">
             <option value="">本人（默认）</option>

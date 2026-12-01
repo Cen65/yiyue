@@ -18,4 +18,5 @@ public class WaitlistEntryDO {
   private LocalDateTime expiresAt;
   private Long appointmentId;
   private LocalDateTime createdAt;
+  private Long paymentOrderId;
 }

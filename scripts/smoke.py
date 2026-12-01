@@ -33,7 +33,7 @@ class Client:
 
 
 patient = Client("hospital", "patient")
-schedules = patient.call("/schedules")
+schedules = [s for s in patient.call("/schedules") if not s.get("feeCents", 0)]
 # 跨天运行时跳过已开始的演示时段，避免把业务拒绝误认为接口回归。
 now = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
 slot = next((s for schedule in schedules

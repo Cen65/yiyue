@@ -1,0 +1,8 @@
+{
+  "fresh_database": true,
+  "old_database_preserved": true,
+  "seeded_tenants": 2,
+  "old_session_rejected": true,
+  "booking_cancel_passed": true,
+  "scope": "独立acceptance实例；不删除历史库，非Docker验收"
+}

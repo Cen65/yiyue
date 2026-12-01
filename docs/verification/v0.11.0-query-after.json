@@ -1,0 +1,10 @@
+{
+  "label": "after",
+  "requests": 100,
+  "records_per_page": 20,
+  "p50_ms": 29.23,
+  "p95_ms": 35.33,
+  "database_transaction_delta": 431,
+  "audit_rows": 27109,
+  "scope": "本地顺序请求；事务差值含后台及采样连接，不等于精确SQL条数"
+}

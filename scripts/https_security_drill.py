@@ -9,7 +9,8 @@ keytool=shutil.which('keytool.exe')
 subprocess.run([keytool,'-genkeypair','-alias','local-drill','-keyalg','RSA','-keysize','2048','-validity','2','-storetype','PKCS12','-keystore',str(store),'-storepass:env','TLS_KEY_STORE_PASSWORD','-dname','CN=localhost','-ext','SAN=DNS:localhost,IP:127.0.0.1','-noprompt'],env=env,check=True,capture_output=True)
 subprocess.run([keytool,'-exportcert','-alias','local-drill','-keystore',str(store),'-storepass:env','TLS_KEY_STORE_PASSWORD','-rfc','-file',str(cert)],env=env,check=True,capture_output=True)
 env.update(DB_URL='jdbc:postgresql://127.0.0.1:55433/yiyue',DB_USERNAME='yiyue',REDIS_HOST='127.0.0.1',REDIS_PORT='56379',SERVER_PORT='18443',SPRING_PROFILES_ACTIVE='production',TLS_KEY_STORE=str(store))
-version='0.7.0'
+import xml.etree.ElementTree as ET
+version=ET.parse(ROOT/'yiyue-server/pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}version').text
 jar=ROOT/f'yiyue-server/yiyue-application/target/yiyue-server-{version}.jar'
 context=ssl.create_default_context(cafile=str(cert))
 with (work/'backend.log').open('w') as out,(work/'backend.err.log').open('w') as err:

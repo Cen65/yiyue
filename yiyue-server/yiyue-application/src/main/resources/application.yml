@@ -24,7 +24,7 @@ spring:
       timeout: 3s
   session:
     redis:
-      namespace: yiyue:session
+      namespace: ${SESSION_NAMESPACE:yiyue:session}
   jackson:
     time-zone: Asia/Shanghai
   mvc:

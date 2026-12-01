@@ -13,4 +13,6 @@ public record WaitlistResp(
     LocalDateTime endAt,
     String doctorName,
     String campusName,
-    String patientName) {}
+    String patientName,
+    Long paymentOrderId,
+    Integer feeCents) {}

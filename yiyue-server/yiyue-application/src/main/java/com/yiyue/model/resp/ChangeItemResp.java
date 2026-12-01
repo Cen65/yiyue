@@ -10,4 +10,5 @@ public record ChangeItemResp(
     String decision,
     int attempts,
     String lastError,
-    String reason) {}
+    String reason,
+    Long paymentOrderId) {}

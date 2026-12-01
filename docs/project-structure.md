@@ -1,6 +1,6 @@
 # 当前项目结构
 
-更新日期2026-11-16，后端版本0.7.0。参考人事法务项目的分层与命名，未复制其业务或凭证。
+更新日期2026-11-16，后端版本0.9.0。参考人事法务项目的分层与命名，未复制其业务或凭证。
 
 ```text
 yiyue-server/                    Maven父工程
@@ -39,3 +39,11 @@ v0.5.0新增PaymentController、PaymentService/Impl、订单与模拟流水DO/Ma
 v0.6.0新增ResourceController、ResourceService/Impl、ClinicResource/ScheduleResource DO与Mapper、Req/Resp，前端ResourcesPanel/resourcesApi。复用ScheduleService排班事务和ScheduleChangeService停诊/替诊事务，无新生产依赖。
 
 v0.7.0新增auth/LoginRateLimiter与production配置，AuthController暴露能力契约供前端隐藏不启用的收费入口；scripts增加HTTPS和备份恢复验证，docs/verification仅记录无敏感数据的结果。
+
+v0.8.0扩展PaymentService复用建单/退款与来源更新；既有WaitlistPanel、ChangesPanel和PaymentsPanel承接收费流程，没有另建重复支付页面。V8__2026_11_30.sql集中当天变更。
+
+v0.9.0 TaskOperationsController/Service/Impl、TaskResp/AuditResp和TasksPanel/AuditRecords复用既有任务及审计数据，不创建重复调度框架或新SQL。
+
+v0.10日历扩展ResourceController/Service，CalendarPanel复用catalog与分页类型。v0.11新增DiagnosticsController/Service/Impl、只读系统统计Mapper/XML及MapperTimingInterceptor。v1.0演示重置扩展原Start/Stop脚本，独立实例保存于.local/<InstanceName>；不复制启动器、不新增生产依赖。
+
+1.0.0在ResourceController/ResourceService/Impl中扩展不可用窗口，ResourceDowntime DO/Mapper/Req/Resp负责契约与持久化；前端ResourceDowntime由ResourcesPanel组合，复用resourcesApi及统一CSRF。V9__2026_12_01.sql只含新表与索引，历史V8不变。

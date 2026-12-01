@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import ResourceDowntime from './ResourceDowntime.vue'
+const selected = ref<number | null>(null)
 import { resourcesApi, type Resource } from '../../apis/resources'
 import type { Catalog } from '../../types'
 const props = defineProps<{ catalog: Catalog }>()
@@ -59,7 +61,11 @@ onMounted(() => void run(load))
           {{ r.enabled ? '启用' : '停用' }}
         </p>
       </div>
-      <button :disabled="busy" @click="edit(r)">编辑</button>
+      <div>
+        <button :disabled="busy" @click="edit(r)">编辑</button
+        ><button @click="selected = selected === r.id ? null : r.id">不可用时段</button
+        ><ResourceDowntime v-if="selected === r.id" :resource-id="r.id" />
+      </div>
     </article>
     <p v-if="!rows.length">暂无资源。</p>
   </section>
@@ -104,5 +110,13 @@ onMounted(() => void run(load))
   border-top: 1px solid #e2e8f0;
   padding: 18px 0;
   overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .resource-item {
+    display: block;
+  }
+  .resource-item > div {
+    min-width: 0;
+  }
 }
 </style>

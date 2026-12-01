@@ -25,6 +25,22 @@ public class PaymentController {
     return service.create(u, r);
   }
 
+  @PostMapping("/api/patient/waitlist/{id}/payment")
+  public PaymentResp waitPayment(
+      @AuthenticationPrincipal SessionUser user,
+      @PathVariable long id,
+      @Valid @RequestBody PaymentConsentReq consent) {
+    return service.fromWaitlist(user, id);
+  }
+
+  @PostMapping("/api/patient/changes/{id}/payment")
+  public PaymentResp changePayment(
+      @AuthenticationPrincipal SessionUser user,
+      @PathVariable long id,
+      @Valid @RequestBody ChangeAcceptReq request) {
+    return service.fromChange(user, id, request.slotId());
+  }
+
   @GetMapping("/api/patient/payment-orders")
   public List<PaymentResp> mine(@AuthenticationPrincipal SessionUser u) {
     return service.mine(u);

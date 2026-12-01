@@ -13,6 +13,7 @@ export interface ChangeJob {
   departmentId: number
 }
 export interface ChangeItem {
+  paymentOrderId: number | null
   id: number
   changeId: number
   appointmentId: number

@@ -20,6 +20,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class WaitlistServiceImpl implements WaitlistService {
   private final WaitlistEntryMapper entries;
+  private final TaskOperationsService tasks;
+  private long outboxCursor;
+  private final PaymentOrderMapper paymentOrders;
+
+  @org.springframework.beans.factory.annotation.Value("${yiyue.payment.mock-enabled:true}")
+  private boolean mockEnabled;
+
   private final PatientProfileMapper patients;
   private final AccountMapper accounts;
   private final DoctorMapper doctors;
@@ -63,12 +70,34 @@ public class WaitlistServiceImpl implements WaitlistService {
                 .eq(SlotDO::getTenantId, u.tenantId())
                 .eq(SlotDO::getId, slotId));
     if (slot == null) throw BusinessException.missing();
-    if (schedules.selectById(slot.getScheduleId()).getFeeCents() > 0)
-      throw BusinessException.conflict("当前收费排班暂不支持候补，请选择其他时段");
+    if (schedules.selectById(slot.getScheduleId()).getFeeCents() > 0 && !mockEnabled)
+      throw BusinessException.conflict("当前环境未启用收费渠道");
+    if (paymentOrders.exists(
+        Wrappers.<PaymentOrderDO>lambdaQuery()
+            .eq(PaymentOrderDO::getTenantId, u.tenantId())
+            .eq(PaymentOrderDO::getPatientId, patient.getId())
+            .eq(PaymentOrderDO::getSlotId, slotId)
+            .eq(PaymentOrderDO::getStatus, "PENDING"))) {
+      var linked =
+          entries.selectOne(
+              Wrappers.<WaitlistEntryDO>lambdaQuery()
+                  .eq(WaitlistEntryDO::getTenantId, u.tenantId())
+                  .eq(WaitlistEntryDO::getUserId, u.id())
+                  .eq(WaitlistEntryDO::getPatientId, patient.getId())
+                  .eq(WaitlistEntryDO::getSlotId, slotId)
+                  .eq(WaitlistEntryDO::getStatus, "PAYMENT_PENDING"));
+      if (linked != null) return linked;
+      throw BusinessException.conflict("已有待支付订单，请先处理订单");
+    }
+
     if (!open(slot)) throw BusinessException.conflict("排班已关闭或时段已开始");
     var existing =
         entries.selectOne(
-            active(u.tenantId(), slotId).eq(WaitlistEntryDO::getPatientId, patient.getId()));
+            Wrappers.<WaitlistEntryDO>lambdaQuery()
+                .eq(WaitlistEntryDO::getTenantId, u.tenantId())
+                .eq(WaitlistEntryDO::getSlotId, slotId)
+                .in(WaitlistEntryDO::getStatus, List.of("WAITING", "OFFERED", "PAYMENT_PENDING"))
+                .eq(WaitlistEntryDO::getPatientId, patient.getId()));
     if (existing != null) {
       if (!existing.getUserId().equals(u.id())) throw BusinessException.conflict("该就诊人已在候补中");
       return existing;
@@ -126,6 +155,8 @@ public class WaitlistServiceImpl implements WaitlistService {
         || e.getExpiresAt() == null
         || !e.getExpiresAt().isAfter(now())
         || !open(slot)) throw BusinessException.conflict("候补保留已失效，请刷新");
+    if (schedules.selectById(slot.getScheduleId()).getFeeCents() > 0)
+      throw BusinessException.conflict("收费候补请先创建支付订单");
     // 保留时已经占用容量；确认只把保留转为预约，不能再自增一次。
     var a = new AppointmentDO();
     a.setTenantId(u.tenantId());
@@ -148,6 +179,7 @@ public class WaitlistServiceImpl implements WaitlistService {
   public void cancel(SessionUser u, long id) {
     tenants.lock(u.tenantId());
     var e = own(u, id);
+    if ("PAYMENT_PENDING".equals(e.getStatus())) throw BusinessException.conflict("请在支付订单中关闭订单");
     if (!List.of("WAITING", "OFFERED").contains(e.getStatus())) return;
     if ("OFFERED".equals(e.getStatus())) release(e);
     e.setStatus("CANCELLED");
@@ -255,15 +287,18 @@ public class WaitlistServiceImpl implements WaitlistService {
                 new Page<>(1, 100),
                 Wrappers.<NotificationEventDO>lambdaQuery()
                     .eq(NotificationEventDO::getDelivered, false)
+                    .gt(NotificationEventDO::getId, outboxCursor)
                     .orderByAsc(NotificationEventDO::getId))
             .getRecords();
+    outboxCursor = outbox.size() < 100 ? 0 : outbox.getLast().getId();
     for (var event : outbox) {
       try {
         tx.executeWithoutResult(
             s -> {
               tenants.lock(event.getTenantId());
               var n = events.selectById(event.getId());
-              if (Boolean.TRUE.equals(n.getDelivered())) return;
+              if (Boolean.TRUE.equals(n.getDelivered())
+                  || !tasks.runnable(n.getTenantId(), "NOTIFICATION", n.getId())) return;
               // 收件箱唯一event_id防重，消息写入和投递标记同事务。
               if (!messages.exists(
                   Wrappers.<InboxMessageDO>lambdaQuery()
@@ -278,8 +313,10 @@ public class WaitlistServiceImpl implements WaitlistService {
               }
               n.setDelivered(true);
               events.updateById(n);
+              tasks.succeeded(n.getTenantId(), n.getUserId(), "NOTIFICATION", n.getId());
             });
       } catch (RuntimeException ex) {
+        tasks.failed(event.getTenantId(), event.getUserId(), "NOTIFICATION", event.getId());
         log.warn("通知投递失败，事件{}，类型{}", event.getId(), ex.getClass().getSimpleName());
       }
     }
@@ -322,7 +359,9 @@ public class WaitlistServiceImpl implements WaitlistService {
         slot.getEndAt(),
         doctors.selectById(schedule.getDoctorId()).getName(),
         campuses.selectById(schedule.getCampusId()).getName(),
-        patients.selectById(e.getPatientId()).getName());
+        patients.selectById(e.getPatientId()).getName(),
+        e.getPaymentOrderId(),
+        schedule.getFeeCents());
   }
 
   private void audit(SessionUser u, String action, long id) {

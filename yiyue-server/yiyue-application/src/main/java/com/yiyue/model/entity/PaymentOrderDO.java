@@ -20,4 +20,6 @@ public class PaymentOrderDO {
   private LocalDateTime expiresAt;
   private Long appointmentId;
   private LocalDateTime createdAt;
+  private Long waitlistId;
+  private Long changeItemId;
 }

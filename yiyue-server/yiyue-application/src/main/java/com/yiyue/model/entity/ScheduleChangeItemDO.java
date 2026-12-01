@@ -18,4 +18,5 @@ public class ScheduleChangeItemDO {
   private String decision;
   private Integer attempts;
   private String lastError;
+  private Long paymentOrderId;
 }

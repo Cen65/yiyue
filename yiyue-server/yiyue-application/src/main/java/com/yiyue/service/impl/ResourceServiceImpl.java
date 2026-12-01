@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ResourceServiceImpl implements ResourceService {
+  private final ResourceDowntimeMapper downtimes;
   private final ClinicResourceMapper resources;
   private final ScheduleResourceMapper reservations;
   private final TenantMapper tenants;
@@ -25,6 +26,102 @@ public class ResourceServiceImpl implements ResourceService {
   private final ScheduleMapper schedules;
   private final AuditEventMapper audits;
   private final Clock clock;
+
+  private void requireResourceAdmin(SessionUser u, long resourceId) {
+    if (!"ADMIN".equals(u.role()))
+      throw new BusinessException(HttpStatus.FORBIDDEN, "仅管理员可维护不可用时段");
+    if (!resources.exists(
+        Wrappers.<ClinicResourceDO>lambdaQuery()
+            .eq(ClinicResourceDO::getTenantId, u.tenantId())
+            .eq(ClinicResourceDO::getId, resourceId))) throw BusinessException.missing();
+  }
+
+  public com.baomidou.mybatisplus.core.metadata.IPage<ResourceDowntimeResp> downtime(
+      SessionUser u, long resourceId, int page) {
+    requireResourceAdmin(u, resourceId);
+    return downtimes
+        .selectPage(
+            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, 20),
+            Wrappers.<ResourceDowntimeDO>lambdaQuery()
+                .eq(ResourceDowntimeDO::getTenantId, u.tenantId())
+                .eq(ResourceDowntimeDO::getResourceId, resourceId)
+                .orderByDesc(ResourceDowntimeDO::getStartAt)
+                .orderByDesc(ResourceDowntimeDO::getId))
+        .convert(ResourceDowntimeResp::from);
+  }
+
+  private boolean unavailable(
+      SessionUser u, long resourceId, LocalDateTime start, LocalDateTime end) {
+    return downtimes.exists(
+        Wrappers.<ResourceDowntimeDO>lambdaQuery()
+            .eq(ResourceDowntimeDO::getTenantId, u.tenantId())
+            .eq(ResourceDowntimeDO::getResourceId, resourceId)
+            .eq(ResourceDowntimeDO::getStatus, "ACTIVE")
+            .lt(ResourceDowntimeDO::getStartAt, end)
+            .gt(ResourceDowntimeDO::getEndAt, start));
+  }
+
+  @Transactional
+  public ResourceDowntimeResp addDowntime(SessionUser u, long resourceId, ResourceDowntimeReq req) {
+    requireResourceAdmin(u, resourceId);
+    // 与排班发布共用机构锁，已有占用必须先通过停诊处理。
+    tenants.lock(u.tenantId());
+    if (req.startAt() == null
+        || req.endAt() == null
+        || !req.endAt().isAfter(req.startAt())
+        || !req.startAt().isAfter(LocalDateTime.now(clock))
+        || req.reason() == null
+        || req.reason().isBlank()
+        || req.reason().length() > 200)
+      throw BusinessException.conflict("不可用时段须在未来、结束晚于开始，并填写200字内原因");
+    if (reservations.exists(
+        Wrappers.<ScheduleResourceDO>lambdaQuery()
+            .eq(ScheduleResourceDO::getTenantId, u.tenantId())
+            .eq(ScheduleResourceDO::getResourceId, resourceId)
+            .eq(ScheduleResourceDO::getStatus, "ACTIVE")
+            .lt(ScheduleResourceDO::getStartAt, req.endAt())
+            .gt(ScheduleResourceDO::getEndAt, req.startAt())))
+      throw BusinessException.conflict("该时段已有排班，请先处理停诊");
+    if (unavailable(u, resourceId, req.startAt(), req.endAt()))
+      throw BusinessException.conflict("不可用时段重叠");
+    var row = new ResourceDowntimeDO();
+    row.setTenantId(u.tenantId());
+    row.setResourceId(resourceId);
+    row.setStartAt(req.startAt());
+    row.setEndAt(req.endAt());
+    row.setReason(req.reason().strip());
+    row.setStatus("ACTIVE");
+    downtimes.insert(row);
+    downtimeAudit(u, row.getId(), "RESOURCE_DOWNTIME_ADD");
+    return ResourceDowntimeResp.from(row);
+  }
+
+  @Transactional
+  public void cancelDowntime(SessionUser u, long resourceId, long id) {
+    requireResourceAdmin(u, resourceId);
+    tenants.lock(u.tenantId());
+    var row =
+        downtimes.selectOne(
+            Wrappers.<ResourceDowntimeDO>lambdaQuery()
+                .eq(ResourceDowntimeDO::getTenantId, u.tenantId())
+                .eq(ResourceDowntimeDO::getResourceId, resourceId)
+                .eq(ResourceDowntimeDO::getId, id));
+    if (row == null) throw BusinessException.missing();
+    if ("CANCELLED".equals(row.getStatus())) return;
+    row.setStatus("CANCELLED");
+    downtimes.updateById(row);
+    downtimeAudit(u, id, "RESOURCE_DOWNTIME_CANCEL");
+  }
+
+  private void downtimeAudit(SessionUser u, long id, String action) {
+    var event = new AuditEventDO();
+    event.setTenantId(u.tenantId());
+    event.setActorId(u.id());
+    event.setTargetId(id);
+    event.setAction(action);
+    event.setCreatedAt(LocalDateTime.now(clock));
+    audits.insert(event);
+  }
 
   public List<ResourceResp> list(SessionUser u) {
     return resources
@@ -100,6 +197,9 @@ public class ResourceServiceImpl implements ResourceService {
                   .eq(ClinicResourceDO::getCampusId, schedule.getCampusId())
                   .eq(ClinicResourceDO::getEnabled, true));
       if (resource == null) throw BusinessException.conflict("资源不存在、已停用或不属于该院区");
+      // 同一事务内校验不可用区间，防止并发发布绕过维护窗口。
+      if (unavailable(u, id, schedule.getStartAt(), schedule.getEndAt()))
+        throw BusinessException.conflict("资源处于不可用时段：" + resource.getName());
       if (reservations.exists(
           Wrappers.<ScheduleResourceDO>lambdaQuery()
               .eq(ScheduleResourceDO::getTenantId, u.tenantId())
@@ -157,5 +257,79 @@ public class ResourceServiceImpl implements ResourceService {
         .stream()
         .map(ResourceResp::from)
         .toList();
+  }
+
+  private void calendarRange(SessionUser user, LocalDate from, LocalDate to) {
+    if (!"ADMIN".equals(user.role()))
+      throw new BusinessException(HttpStatus.FORBIDDEN, "仅管理员可查询调度日历");
+    if (from == null || to == null || !to.isAfter(from) || to.isAfter(from.plusDays(7)))
+      throw BusinessException.conflict("日历查询需为1至7天半开区间");
+  }
+
+  public com.baomidou.mybatisplus.core.metadata.IPage<ScheduleResp> calendarSchedules(
+      SessionUser user, LocalDate from, LocalDate to, Long campusId, int page) {
+    calendarRange(user, from, to);
+    return schedules
+        .selectPage(
+            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, 20),
+            Wrappers.<ScheduleDO>lambdaQuery()
+                .eq(ScheduleDO::getTenantId, user.tenantId())
+                .eq(campusId != null, ScheduleDO::getCampusId, campusId)
+                .lt(ScheduleDO::getStartAt, to.atStartOfDay())
+                .gt(ScheduleDO::getEndAt, from.atStartOfDay())
+                .orderByAsc(ScheduleDO::getStartAt)
+                .orderByAsc(ScheduleDO::getId))
+        .convert(ScheduleResp::from);
+  }
+
+  public com.baomidou.mybatisplus.core.metadata.IPage<ResourceCalendarResp> calendar(
+      SessionUser user, LocalDate from, LocalDate to, Long campusId, int page) {
+    calendarRange(user, from, to);
+    var allowed =
+        resources.selectList(
+            Wrappers.<ClinicResourceDO>lambdaQuery()
+                .eq(ClinicResourceDO::getTenantId, user.tenantId())
+                .eq(campusId != null, ClinicResourceDO::getCampusId, campusId));
+    if (allowed.isEmpty())
+      return new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, 20, 0);
+    var byId =
+        allowed.stream()
+            .collect(java.util.stream.Collectors.toMap(ClinicResourceDO::getId, r -> r));
+    var result =
+        reservations.selectPage(
+            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<ScheduleResourceDO>(
+                page, 20),
+            Wrappers.<ScheduleResourceDO>lambdaQuery()
+                .eq(ScheduleResourceDO::getTenantId, user.tenantId())
+                .in(ScheduleResourceDO::getResourceId, byId.keySet())
+                .lt(ScheduleResourceDO::getStartAt, to.atStartOfDay())
+                .gt(ScheduleResourceDO::getEndAt, from.atStartOfDay())
+                .orderByAsc(ScheduleResourceDO::getStartAt)
+                .orderByAsc(ScheduleResourceDO::getId));
+    var scheduleIds =
+        result.getRecords().stream().map(ScheduleResourceDO::getScheduleId).distinct().toList();
+    var bySchedule = new java.util.HashMap<Long, ScheduleDO>();
+    if (!scheduleIds.isEmpty())
+      for (var schedule :
+          schedules.selectList(
+              Wrappers.<ScheduleDO>lambdaQuery()
+                  .eq(ScheduleDO::getTenantId, user.tenantId())
+                  .in(ScheduleDO::getId, scheduleIds))) bySchedule.put(schedule.getId(), schedule);
+    return result.convert(
+        row -> {
+          var resource = byId.get(row.getResourceId());
+          var schedule = bySchedule.get(row.getScheduleId());
+          return new ResourceCalendarResp(
+              row.getId(),
+              resource.getId(),
+              resource.getName(),
+              resource.getKind(),
+              resource.getCampusId(),
+              row.getScheduleId(),
+              schedule.getDoctorId(),
+              row.getStartAt(),
+              row.getEndAt(),
+              row.getStatus());
+        });
   }
 }

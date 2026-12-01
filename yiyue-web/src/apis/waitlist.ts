@@ -1,5 +1,7 @@
 import { api } from '../utils/request'
 export interface WaitEntry {
+  feeCents: number
+  paymentOrderId: number | null
   startAt: string
   endAt: string
   doctorName: string

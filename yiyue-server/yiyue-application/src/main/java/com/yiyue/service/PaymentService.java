@@ -6,6 +6,10 @@ import com.yiyue.model.resp.PaymentResp;
 import java.util.*;
 
 public interface PaymentService {
+  PaymentResp fromWaitlist(SessionUser user, long id);
+
+  PaymentResp fromChange(SessionUser user, long id, long slotId);
+
   PaymentResp create(SessionUser u, PaymentCreateReq r);
 
   List<PaymentResp> mine(SessionUser u);

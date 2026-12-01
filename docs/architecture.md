@@ -2,6 +2,8 @@
 
 ## 请求链
 
+当前开发进度以roadmap与各版本验收记录为准。下方带版本的段落保留当时设计；v0.7已实现登录限流，v0.8已实现收费候补/改约，v0.9已实现失败任务控制台，旧段落中的“尚未”不再代表当前状态。
+
 Vue → 同源 `/api` 代理 → Spring Security / CSRF → Controller 参数验证 → Service 机构与业务校验 → MyBatis-Plus / 固定 XML → PostgreSQL。
 Redis 保存会话和 CSRF 所属会话；容量的最终依据始终是 PostgreSQL，Redis 故障时会话服务不可用，不降级为跳过认证。
 
@@ -33,7 +35,7 @@ erDiagram
 5. 取消先按 BOOKED 条件更新预约，成功后只释放一次容量，整体事务。签到与取消并发时只有一次原状态迁移成功。
 6. 所有客户端可达读取和更新按 SessionUser 中的 tenantId 筛选；患者操作额外验证 userId。租户身份来自服务端会话，不接受前端传入 tenantId。
 
-XML 仅包含无法用普通 MP CRUD 自然表达的容量原子更新、医生行锁，无注解 SQL、无外部输入 SQL 拼接。关联查询在 Service 按页批量读取组装。预约每页 20 条；排班列表当前窗口为未来 30 天，后续大量排班场景需要服务端筛选分页。
+XML集中管理容量原子更新、行锁、必要关联与数据库系统统计，无注解SQL、无外部输入SQL拼接。关联结果在Service按页批量读取组装。预约与排班提供服务端分页，管理员日历最长7天且每页20条。
 
 ## 安全与扩展边界
 
@@ -96,3 +98,15 @@ clinic_resource维护同机构同院区的ROOM/EQUIPMENT档案；schedule_resour
 ## v0.7.0 安全及恢复边界
 
 登录计数使用Redis原子窗口，失败关闭，不信任外部转发头。production只启用TLS并要求环境注入证书密码，关闭模拟支付和收费发布，前端按认证能力接口同步入口；不会自动把演示库转换为生产库。备份以新库恢复、表内容指纹及业务不变量校验，不覆盖原库。详见v0.7.0.md及verification原始结果；HIS/FHIR没有真实对接。
+
+## v0.8.0 支付来源与容量归属
+
+订单可关联waitlist_id或change_item_id，源记录保留payment_order_id。收费候补OFFERED转PAYMENT_PENDING时将原保留转给PENDING订单，不增加reserved且不延长原截止。收费改约另建正常占号订单，校验原预约已取消、条目已处理、目标同院区同科室及所有权；支付后才更新改约ACCEPTED。
+
+关闭、超时或停诊释放订单保留并优先递补队列；候补源关闭，改约源恢复PENDING。源更新同时核对仍关联当前订单且处于PAYMENT_PENDING，迟到旧付款只退款，不覆盖新一轮选择。普通建单不能绕过自身候补，已有待支付订单不可重复排队。免费accept契约不变，收费不能调用免费入口绕过支付。
+
+全部使用原机构行锁、档案授权和支付退款任务，无PaymentService↔WaitlistService循环依赖；Payment只通过源Mapper更新关联，Waitlist不反向调用Payment。容量统计仍为预约+OFFERED候补+PENDING支付，待支付候补不另加。真实渠道接口与人工配置统一延后，见external-integration-checklist.md。
+
+## v0.9.0 持久化执行记录
+
+TaskOperationsService只依赖Mapper，供通知/退款worker共用执行标记、失败阈值及管理员重试。失败事务回滚后独立记录FAILED，成功在业务事务内记录SUCCESS；管理员重试写RETRY，不直接操作财务结果。复用审计事件而非新增同日迁移，查询仅MP Lambda及分页。游标轮转避免暂停任务阻塞后续扫描；详情及保留约束见v0.9.0.md。

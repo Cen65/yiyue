@@ -70,33 +70,39 @@ export function useWorkspace() {
   )
   const admin = computed(() => user.value?.role === 'ADMIN')
   const pageTitle = computed(() =>
-    tab.value === 'resources'
-      ? '诊室与设备'
-      : tab.value === 'payments'
-        ? admin.value
-          ? '支付对账'
-          : '支付订单'
-        : tab.value === 'waitlist'
-          ? '候补与消息'
-          : tab.value === 'changes'
-            ? admin.value
-              ? '排班变更'
-              : '变更通知'
-            : tab.value === 'platform'
-              ? '机构管理'
-              : tab.value === 'operations'
-                ? '基础运营'
-                : tab.value === 'profiles'
-                  ? '就诊人管理'
-                  : tab.value === 'triage'
-                    ? '智能导诊'
-                    : tab.value === 'booking'
-                      ? admin.value
-                        ? '排班与号源'
-                        : '预约挂号'
-                      : admin.value || staff.value
-                        ? '预约管理'
-                        : '我的预约',
+    tab.value === 'diagnostics'
+      ? '运行诊断'
+      : tab.value === 'calendar'
+        ? '调度日历'
+        : tab.value === 'tasks'
+          ? '任务与审计'
+          : tab.value === 'resources'
+            ? '诊室与设备'
+            : tab.value === 'payments'
+              ? admin.value
+                ? '支付对账'
+                : '支付订单'
+              : tab.value === 'waitlist'
+                ? '候补与消息'
+                : tab.value === 'changes'
+                  ? admin.value
+                    ? '排班变更'
+                    : '变更通知'
+                  : tab.value === 'platform'
+                    ? '机构管理'
+                    : tab.value === 'operations'
+                      ? '基础运营'
+                      : tab.value === 'profiles'
+                        ? '就诊人管理'
+                        : tab.value === 'triage'
+                          ? '智能导诊'
+                          : tab.value === 'booking'
+                            ? admin.value
+                              ? '排班与号源'
+                              : '预约挂号'
+                            : admin.value || staff.value
+                              ? '预约管理'
+                              : '我的预约',
   )
   const dates = computed(() =>
     Array.from({ length: 7 }, (_, i) => {

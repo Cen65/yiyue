@@ -22,6 +22,10 @@ export interface Reconciliation {
   matched: boolean
 }
 export const paymentsApi = {
+  fromWaitlist: (id: number) =>
+    api<Payment>(`/patient/waitlist/${id}/payment`, 'POST', { consent: true }),
+  fromChange: (id: number, slotId: number) =>
+    api<Payment>(`/patient/changes/${id}/payment`, 'POST', { slotId, consent: true }),
   create: (body: { slotId: number; patientId?: number; requestKey: string }) =>
     api<Payment>('/patient/payment-orders', 'POST', body),
   list: () => api<Payment[]>('/patient/payment-orders'),

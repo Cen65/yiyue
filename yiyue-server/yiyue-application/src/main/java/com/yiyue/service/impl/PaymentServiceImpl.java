@@ -22,6 +22,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 @lombok.extern.slf4j.Slf4j
 public class PaymentServiceImpl implements PaymentService {
   private final PaymentOrderMapper orders;
+  private final TaskOperationsService tasks;
+  private long taskCursor;
+  private final WaitlistService waitlist;
+  private final WaitlistEntryMapper waitEntries;
+  private final ScheduleChangeItemMapper changeItems;
+  private final ScheduleChangeMapper changes;
+
+  @org.springframework.beans.factory.annotation.Value("${yiyue.payment.mock-enabled:true}")
+  private boolean mockEnabled;
+
   private final DoctorMapper doctors;
   private final CampusMapper campuses;
   private final MockPaymentReceiptMapper receipts;
@@ -58,6 +68,11 @@ public class PaymentServiceImpl implements PaymentService {
 
   @Transactional
   public PaymentResp create(SessionUser u, PaymentCreateReq r) {
+    return createOrder(u, r, null);
+  }
+
+  private PaymentResp createOrder(SessionUser u, PaymentCreateReq r, WaitlistEntryDO held) {
+    requireChannel();
     tenants.lock(u.tenantId());
     var patient = profiles.requireOwned(u, r.patientId());
     var prior =
@@ -87,7 +102,18 @@ public class PaymentServiceImpl implements PaymentService {
             .eq(AppointmentDO::getSlotId, slot.getId())
             .ne(AppointmentDO::getStatus, "CANCELLED"))) throw BusinessException.conflict("已有有效预约");
     // 金额仅取服务端排班快照；占号与待支付订单一同提交。
-    if (slots.reserve(u.tenantId(), slot.getId()) != 1) throw BusinessException.conflict("号源已满");
+    if (held == null) {
+      waitlist.reconcile(u.tenantId(), slot.getId());
+      if (waitEntries.exists(
+          Wrappers.<WaitlistEntryDO>lambdaQuery()
+              .eq(WaitlistEntryDO::getTenantId, u.tenantId())
+              .eq(WaitlistEntryDO::getPatientId, patient.getId())
+              .eq(WaitlistEntryDO::getSlotId, slot.getId())
+              .in(WaitlistEntryDO::getStatus, List.of("WAITING", "OFFERED", "PAYMENT_PENDING"))))
+        throw BusinessException.conflict("已有候补，请通过候补确认入口创建订单");
+    }
+    if (held == null && slots.reserve(u.tenantId(), slot.getId()) != 1)
+      throw BusinessException.conflict("号源已满");
     var o = new PaymentOrderDO();
     o.setTenantId(u.tenantId());
     o.setUserId(u.id());
@@ -101,6 +127,10 @@ public class PaymentServiceImpl implements PaymentService {
         now().plusMinutes(15).isBefore(slot.getStartAt())
             ? now().plusMinutes(15)
             : slot.getStartAt());
+    if (held != null) {
+      o.setWaitlistId(held.getId());
+      if (held.getExpiresAt().isBefore(o.getExpiresAt())) o.setExpiresAt(held.getExpiresAt());
+    }
     orders.insert(o);
     audit(u, "PAYMENT_CREATE", o.getId());
     return view(o);
@@ -122,6 +152,7 @@ public class PaymentServiceImpl implements PaymentService {
 
   @Transactional
   public PaymentResp mockPay(SessionUser u, long id) {
+    requireChannel();
     tenants.lock(u.tenantId());
     var o = own(u, id);
     var receipt =
@@ -172,6 +203,7 @@ public class PaymentServiceImpl implements PaymentService {
     o.setAppointmentId(a.getId());
     o.setStatus("PAID");
     orders.updateById(o);
+    updateSource(o, a.getId());
     audit(u, "PAYMENT_CONFIRMED", id);
     return view(o);
   }
@@ -179,6 +211,8 @@ public class PaymentServiceImpl implements PaymentService {
   private void release(PaymentOrderDO o) {
     if (slots.release(o.getTenantId(), o.getSlotId()) != 1)
       throw BusinessException.conflict("支付保留容量异常");
+    updateSource(o, null);
+    waitlist.reconcile(o.getTenantId(), o.getSlotId());
   }
 
   @Transactional
@@ -232,12 +266,13 @@ public class PaymentServiceImpl implements PaymentService {
     }
   }
 
-  public void poll() {
+  public synchronized void poll() {
     var due =
         orders
             .selectPage(
                 new Page<>(1, 100),
                 Wrappers.<PaymentOrderDO>lambdaQuery()
+                    .gt(PaymentOrderDO::getId, taskCursor)
                     .and(
                         q ->
                             q.eq(PaymentOrderDO::getStatus, "REFUND_PENDING")
@@ -247,6 +282,7 @@ public class PaymentServiceImpl implements PaymentService {
                                             .le(PaymentOrderDO::getExpiresAt, now())))
                     .orderByAsc(PaymentOrderDO::getId))
             .getRecords();
+    taskCursor = due.size() < 100 ? 0 : due.getLast().getId();
     var tx = new TransactionTemplate(transactions);
     for (var row : due) {
       try {
@@ -259,6 +295,7 @@ public class PaymentServiceImpl implements PaymentService {
                 o.setStatus("CLOSED");
                 orders.updateById(o);
               } else if ("REFUND_PENDING".equals(o.getStatus())) {
+                if (!tasks.runnable(o.getTenantId(), "REFUND", o.getId())) return;
                 var receipt =
                     receipts.selectOne(
                         Wrappers.<MockPaymentReceiptDO>lambdaQuery()
@@ -267,6 +304,7 @@ public class PaymentServiceImpl implements PaymentService {
                 receipt.setRefunded(true);
                 receipts.updateById(receipt);
                 o.setStatus("REFUNDED");
+                tasks.succeeded(o.getTenantId(), o.getUserId(), "REFUND", o.getId());
                 orders.updateById(o);
                 audit(
                     new SessionUser(o.getUserId(), o.getTenantId(), "退款任务", "PATIENT"),
@@ -275,6 +313,8 @@ public class PaymentServiceImpl implements PaymentService {
               }
             });
       } catch (RuntimeException ex) {
+        if ("REFUND_PENDING".equals(row.getStatus()))
+          tasks.failed(row.getTenantId(), row.getUserId(), "REFUND", row.getId());
         log.warn("支付任务{}失败：{}", row.getId(), ex.getClass().getSimpleName());
       }
     }
@@ -337,6 +377,127 @@ public class PaymentServiceImpl implements PaymentService {
         patients.selectById(o.getPatientId()).getName(),
         slot.getStartAt(),
         slot.getEndAt());
+  }
+
+  private void requireChannel() {
+    if (!mockEnabled) throw BusinessException.conflict("当前环境未启用收费渠道");
+  }
+
+  @Transactional
+  public PaymentResp fromWaitlist(SessionUser user, long id) {
+    requireChannel();
+    tenants.lock(user.tenantId());
+    var entry =
+        waitEntries.selectOne(
+            Wrappers.<WaitlistEntryDO>lambdaQuery()
+                .eq(WaitlistEntryDO::getTenantId, user.tenantId())
+                .eq(WaitlistEntryDO::getUserId, user.id())
+                .eq(WaitlistEntryDO::getId, id));
+    if (entry == null) throw BusinessException.missing();
+    if (entry.getPaymentOrderId() != null
+        && List.of("PAYMENT_PENDING", "ACCEPTED").contains(entry.getStatus()))
+      return view(own(user, entry.getPaymentOrderId()));
+    profiles.requireOwned(user, entry.getPatientId());
+    if (!"OFFERED".equals(entry.getStatus())
+        || entry.getExpiresAt() == null
+        || !entry.getExpiresAt().isAfter(now())) throw BusinessException.conflict("候补保留已失效");
+    // 转移既有容量而非再次占号，支付截止不延长原候补期限。
+    var response =
+        createOrder(
+            user,
+            new PaymentCreateReq(
+                entry.getSlotId(), entry.getPatientId(), UUID.randomUUID().toString()),
+            entry);
+    entry.setStatus("PAYMENT_PENDING");
+    entry.setPaymentOrderId(response.id());
+    waitEntries.updateById(entry);
+    return response;
+  }
+
+  @Transactional
+  public PaymentResp fromChange(SessionUser user, long id, long slotId) {
+    requireChannel();
+    tenants.lock(user.tenantId());
+    var item =
+        changeItems.selectOne(
+            Wrappers.<ScheduleChangeItemDO>lambdaQuery()
+                .eq(ScheduleChangeItemDO::getTenantId, user.tenantId())
+                .eq(ScheduleChangeItemDO::getId, id));
+    if (item == null) throw BusinessException.missing();
+    var original =
+        appointments.selectOne(
+            Wrappers.<AppointmentDO>lambdaQuery()
+                .eq(AppointmentDO::getTenantId, user.tenantId())
+                .eq(AppointmentDO::getUserId, user.id())
+                .eq(AppointmentDO::getId, item.getAppointmentId()));
+    if (original == null) throw BusinessException.missing();
+    if (List.of("PAYMENT_PENDING", "ACCEPTED").contains(item.getDecision())
+        && item.getPaymentOrderId() != null) {
+      var order = own(user, item.getPaymentOrderId());
+      if (!order.getSlotId().equals(slotId)) throw BusinessException.conflict("已有其他时段的改约订单");
+      return view(order);
+    }
+    if (!"PENDING".equals(item.getDecision())
+        || !"DONE".equals(item.getStatus())
+        || !"CANCELLED".equals(original.getStatus())
+        || item.getTargetScheduleId() == null) throw BusinessException.conflict("当前不能创建改约订单");
+    var slot =
+        slots.selectOne(
+            Wrappers.<SlotDO>lambdaQuery()
+                .eq(SlotDO::getTenantId, user.tenantId())
+                .eq(SlotDO::getId, slotId)
+                .eq(SlotDO::getScheduleId, item.getTargetScheduleId()));
+    if (slot == null) throw BusinessException.missing();
+    var target = schedules.selectById(slot.getScheduleId());
+    var source = schedules.selectById(changes.selectById(item.getChangeId()).getScheduleId());
+    if (!open(slot)
+        || !source.getCampusId().equals(target.getCampusId())
+        || !source.getDepartmentId().equals(target.getDepartmentId()))
+      throw BusinessException.conflict("改约目标已失效");
+    var response =
+        createOrder(
+            user,
+            new PaymentCreateReq(slotId, original.getPatientId(), UUID.randomUUID().toString()),
+            null);
+    var order = orders.selectById(response.id());
+    order.setChangeItemId(id);
+    orders.updateById(order);
+    item.setDecision("PAYMENT_PENDING");
+    item.setPaymentOrderId(order.getId());
+    changeItems.updateById(item);
+    audit(user, "CHANGE_PAYMENT", id);
+    return response;
+  }
+
+  private void updateSource(PaymentOrderDO order, Long appointmentId) {
+    // 仅更新仍指向该订单的源记录，迟到旧付款不得覆盖重新选择的新订单。
+    if (order.getWaitlistId() != null) {
+      var entry = waitEntries.selectById(order.getWaitlistId());
+      if (entry != null
+          && Objects.equals(entry.getPaymentOrderId(), order.getId())
+          && "PAYMENT_PENDING".equals(entry.getStatus())) {
+        entry.setStatus(appointmentId == null ? "CLOSED" : "ACCEPTED");
+        entry.setAppointmentId(appointmentId);
+        waitEntries.updateById(entry);
+      }
+    }
+    if (order.getChangeItemId() != null) {
+      var item = changeItems.selectById(order.getChangeItemId());
+      if (item != null
+          && Objects.equals(item.getPaymentOrderId(), order.getId())
+          && "PAYMENT_PENDING".equals(item.getDecision())) {
+        item.setDecision(appointmentId == null ? "PENDING" : "ACCEPTED");
+        item.setNewAppointmentId(appointmentId);
+        if (appointmentId == null) item.setPaymentOrderId(null);
+        changeItems.updateById(item);
+        if (appointmentId == null)
+          changeItems.update(
+              Wrappers.<ScheduleChangeItemDO>lambdaUpdate()
+                  .eq(ScheduleChangeItemDO::getTenantId, order.getTenantId())
+                  .eq(ScheduleChangeItemDO::getId, item.getId())
+                  .set(ScheduleChangeItemDO::getPaymentOrderId, null));
+      }
+    }
   }
 
   private void audit(SessionUser u, String action, long id) {

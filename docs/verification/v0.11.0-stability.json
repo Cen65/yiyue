@@ -1,0 +1,671 @@
+{
+  "duration_seconds": 601.05,
+  "concurrency": 10,
+  "cycles": 60875,
+  "errors": {},
+  "cycle_p95_ms": 78.02,
+  "capacity_check": "0:0",
+  "diagnostic_samples": [
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 4,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 3,
+        "idleTransactions": 0,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 4,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 4,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 1,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 0,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 1,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 1,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 5,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 4,
+        "idleTransactions": 0,
+        "lockWaiters": 3,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 0,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 3,
+        "idleTransactions": 0,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 4,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 1,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 4,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 3,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 3,
+        "idleTransactions": 0,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 4,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 3,
+        "idleTransactions": 1,
+        "lockWaiters": 3,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 2,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 2,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 9,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 9,
+        "idleTransactions": 0,
+        "lockWaiters": 8,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 3,
+        "idleTransactions": 0,
+        "lockWaiters": 2,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 2,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 3,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 1,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 1,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 1,
+        "idleTransactions": 1,
+        "lockWaiters": 1,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 2,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 2,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    },
+    {
+      "poolActive": 0,
+      "poolTotal": 10,
+      "poolWaiting": 0,
+      "database": {
+        "activeConnections": 0,
+        "idleTransactions": 0,
+        "lockWaiters": 0,
+        "deadlocks": 0
+      }
+    }
+  ],
+  "scope": "本机有界连续负载；每循环查排班、预约及取消，含50ms思考时间；不等同数小时或医院生产长稳"
+}

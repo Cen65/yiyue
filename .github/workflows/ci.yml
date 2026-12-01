@@ -1,5 +1,7 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   yiyue-server:
     runs-on: ubuntu-latest
@@ -18,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: maven, cache-dependency-path: 'yiyue-server/**/pom.xml' }
-      - run: mvn -B verify
+      - run: mvn -B verify spotless:check
         working-directory: yiyue-server
   yiyue-web:
     runs-on: ubuntu-latest
@@ -30,3 +32,40 @@ jobs:
         working-directory: yiyue-web
       - run: npm test && npm run build
         working-directory: yiyue-web
+  demo-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm, cache-dependency-path: yiyue-web/package-lock.json }
+      - name: Generate isolated demo credentials
+        shell: pwsh
+        run: ./scripts/Setup-Env.ps1
+      - name: Build and start demo stack
+        run: docker compose up --build -d
+      - name: Wait for API through frontend proxy
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8090/api/auth/csrf > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: npm ci
+        working-directory: yiyue-web
+      - run: npx playwright install --with-deps chromium
+        working-directory: yiyue-web
+      - name: Browser acceptance against built containers
+        run: npm run test:e2e
+        working-directory: yiyue-web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8090
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-results
+          path: yiyue-web/test-results
+          retention-days: 7
+      - name: Stop isolated stack
+        if: always()
+        run: docker compose down

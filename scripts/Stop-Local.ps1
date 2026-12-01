@@ -1,6 +1,8 @@
+param([ValidatePattern('^[a-z][a-z0-9-]{0,31}$')][string]$InstanceName = 'default')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root '.local'
+if ($InstanceName -ne 'default') { $local = Join-Path $local $InstanceName }
 $pidFile = Join-Path $local 'pids.json'
 if (Test-Path -LiteralPath $pidFile) {
     foreach ($entry in (Get-Content -LiteralPath $pidFile -Raw | ConvertFrom-Json)) {

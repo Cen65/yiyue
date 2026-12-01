@@ -1,6 +1,6 @@
 # 医约 YiYue
 
-面向诊所与多院区医院的前后端分离预约平台。当前代码版本 **0.7.0：安全与恢复验证（外部验收待条件，未发布）**，提供两种机构的虚构演示数据。
+面向诊所与多院区医院的前后端分离预约平台。当前工程版本 **1.0.0（本地计划完成，未发布）**：预约、收费候补、模拟支付改约、资源日历与不可用时段、任务审计、运行诊断及演示部署已实现。真实渠道与公网验收仍待末期介入。
 
 ## 工程目录与独立运行
 
@@ -19,7 +19,7 @@ IDEA 导入 `yiyue-server/pom.xml` 后可独立运行 `com.yiyue.YiYueApplicatio
 
 ## 开发维护入口
 
-后续开发先阅读根 `AGENTS.md`、`docs/roadmap.md`、`docs/project-structure.md` 和 `CHANGELOG.md`。路线已细分版本、任务编号、依赖与验收标准；当前v0.3.0停诊、替诊与改约已完成本地验证；AI实网待评估，详见docs/v0.3.0.md。
+后续开发先阅读根 `AGENTS.md`、`docs/roadmap.md`、`docs/project-structure.md` 和 `CHANGELOG.md`。演示、重置及CI见 [演示维护指南](docs/demo-and-maintenance.md)，项目讲解见 [技术取舍](docs/project-walkthrough.md)，真实渠道末期介入见 [外部接入清单](docs/external-integration-checklist.md)。
 
 ## 技术选型
 
@@ -30,7 +30,7 @@ IDEA 导入 `yiyue-server/pom.xml` 后可独立运行 `com.yiyue.YiYueApplicatio
 | 前端 | Vue 3、TypeScript、Vite、Lucide |
 | 验证与交付 | JUnit、MockMvc、真实 PostgreSQL 集成测试、Vitest、Docker Compose、GitHub Actions |
 
-采用模块化单体，模块为 auth、scheduling、booking、domain、mapper、common、config。第一版事务跨号源和预约，保留单库事务；尚无独立扩容与独立发布需求，因此暂不引入 Spring Cloud、MQ 或分布式事务。
+采用模块化单体，Maven模块为yiyue-common、yiyue-ai、yiyue-application，后端按Controller、Service/Impl、Mapper和DO/Req/Resp分层。跨号源、订单与资源保留单库事务；尚无独立扩容与独立发布需求，因此暂不引入Spring Cloud、MQ或分布式事务。
 
 ## 已实现
 
@@ -42,6 +42,8 @@ IDEA 导入 `yiyue-server/pom.xml` 后可独立运行 `com.yiyue.YiYueApplicatio
 - 预约与状态变更审计。容量变化和预约状态共用数据库事务。
 - 桌面和移动端布局；蓝白配色、紧凑排班列表、加载及失败反馈。
 - DeepSeek 智能导诊：症状输入、同意确认、当前机构科室匹配、补充问题、就医提示和排班跳转。默认关闭，需本地 API Key。
+- 候补保留、收费候补转订单、模拟支付退款、患者确认改约与停诊影响清单。
+- 诊室/设备联合排班、7天分页日历、失败任务暂停与重试历史、审计检索及运行诊断。
 
 ## Windows 本机启动（PowerShell 7）
 
@@ -143,3 +145,11 @@ HTTP 冒烟验证：服务启动后在项目根目录运行 `python scripts/smok
 ## v0.7.0 运维与安全
 
 新增登录限流及production TLS配置，生产配置关闭模拟收费。可运行scripts/https_security_drill.py和scripts/backup_restore_drill.py进行本地虚构数据演练。运行方式、实际证据、当前性能边界及HIS/FHIR所需条件见docs/v0.7.0.md；本地验证不等于医院上线验收。
+
+## v0.8.0 收费候补与改约
+
+收费候补确认后转入模拟支付，保留截止不延长；收费改约建议在确认后创建关联订单，支付完成才生成新预约。订单关闭可重新选择改约，旧付款迟到仅退款。真实支付、短信等按用户决定集中到末期配置，所需资料/接口能力/验收条件见 `docs/external-integration-checklist.md`；当前不产生真实扣款或发送短信。
+
+## v0.9.0 入口
+
+管理员“任务与审计”查看通知/退款状态、执行历史并安排失败重试；审计日志支持动作/目标/账号筛选。患者无此权限。操作范围和记录语义见docs/v0.9.0.md。

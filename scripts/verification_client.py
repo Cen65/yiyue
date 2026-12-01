@@ -3,7 +3,7 @@ from pathlib import Path
 import http.cookiejar,json,urllib.request,urllib.error,os,subprocess,time
 ROOT=Path(__file__).resolve().parents[1]
 SETTINGS=dict(line.split('=',1) for line in (ROOT/'.env').read_text().splitlines() if '=' in line and not line.startswith('#'))
-BASE='http://127.0.0.1:18080'
+BASE=os.environ.get('YIYUE_VERIFY_BASE','http://127.0.0.1:18080')
 class Client:
  def __init__(self,role):
   self.http=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -27,7 +27,7 @@ PG=r'D:\software\PostgreSQL\17\bin\psql.exe'
 def sql(query):
  # 密码只经进程环境传入；调用方仅使用固定SQL和内部生成数字。
  env=dict(os.environ,PGPASSWORD=SETTINGS['DB_PASSWORD'])
- return subprocess.check_output([PG,'-h','127.0.0.1','-p','55433','-U','yiyue','-d','yiyue','-At','-v','ON_ERROR_STOP=1','-c',query],env=env,text=True).strip()
+ return subprocess.check_output([PG,'-h','127.0.0.1','-p',os.environ.get('YIYUE_VERIFY_PG_PORT','55433'),'-U','yiyue','-d',os.environ.get('YIYUE_VERIFY_DB','yiyue'),'-At','-v','ON_ERROR_STOP=1','-c',query],env=env,text=True).strip()
 def fixture(admin,label,capacity=1):
  from datetime import datetime,timedelta
  cat=admin.call('/catalog');campus=cat['campuses'][0]['id'];dep=cat['departments'][0]['id']

@@ -26,6 +26,7 @@ export interface Catalog {
   doctors: Doctor[]
 }
 export interface Schedule {
+  status?: string
   feeCents?: number
   departmentId: number
   id: number
@@ -78,4 +79,11 @@ export interface TriageResult {
   departments: { id: number; name: string }[]
   questions: string[]
   message: string
+}
+
+export interface MpPage<T> {
+  records: T[]
+  total: number
+  current: number
+  size: number
 }

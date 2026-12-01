@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { paymentsApi } from '../../apis/payments'
 import { changesApi, type ChangeJob, type ChangeItem } from '../../apis/changes'
 import { catalogApi } from '../../apis/catalog'
 import type { Catalog, Schedule, Slot } from '../../types'
 import { dateLabel, timeLabel } from '../../utils/format'
 const props = defineProps<{ admin: boolean; catalog: Catalog; source?: Schedule | null }>()
-const emit = defineEmits<{ changed: []; close: [] }>()
+const emit = defineEmits<{ changed: []; close: []; payment: [] }>()
 const jobs = ref<ChangeJob[]>([]),
   records = ref<ChangeItem[]>([]),
   schedules = ref<Schedule[]>([])
@@ -26,6 +27,7 @@ const status = (value: string) =>
   ({
     PENDING: '待处理',
     PROCESSING: '处理中',
+    PAYMENT_PENDING: '待支付',
     DONE: '已处理',
     FAILED: '处理失败',
     ACCEPTED: '已确认改约',
@@ -114,10 +116,14 @@ async function accept() {
   await run(async () => {
     if (!selected.value || !consent.value || !slotId.value) return
     // 明确同意后才发起占号，失败时保留选择供患者调整。
-    await changesApi.accept(selected.value.id, Number(slotId.value))
+    const charged =
+      (schedules.value.find((s) => s.id === selected.value?.targetScheduleId)?.feeCents || 0) > 0
+    if (charged) await paymentsApi.fromChange(selected.value.id, Number(slotId.value))
+    else await changesApi.accept(selected.value.id, Number(slotId.value))
     selected.value = null
     await load()
-    notice.value = '改约成功，请在我的预约查看新预约'
+    notice.value = charged ? '改约订单已创建，支付成功后生效' : '改约成功，请在我的预约查看新预约'
+    if (charged) emit('payment')
     emit('changed')
   })
 }
@@ -208,6 +214,12 @@ onUnmounted(() => {
         </article>
         <p v-if="!jobs.length">暂无排班变更。</p>
       </div>
+      <button
+        v-if="!admin && records.some((i) => i.decision === 'PAYMENT_PENDING')"
+        @click="emit('payment')"
+      >
+        查看改约支付订单
+      </button>
       <h3 v-if="admin && active">任务 #{{ active.id }} · 影响清单</h3>
       <article v-for="item in records" :key="item.id" class="change-record">
         <b>原预约 #{{ item.appointmentId }} · {{ status(item.status) }}</b>
@@ -248,6 +260,13 @@ onUnmounted(() => {
     <section class="modal">
       <h2>确认改约</h2>
       <p>{{ label(selected.targetScheduleId) }}</p>
+      <p v-if="(schedules.find((s) => s.id === selected?.targetScheduleId)?.feeCents || 0) > 0">
+        模拟改约费 ¥{{
+          (
+            (schedules.find((s) => s.id === selected?.targetScheduleId)?.feeCents || 0) / 100
+          ).toFixed(2)
+        }}，将创建模拟支付订单；支付成功后才生成新预约，原预约的退款独立处理。
+      </p>
       <label
         >新就诊时段<select v-model="slotId">
           <option value="">请选择</option>
